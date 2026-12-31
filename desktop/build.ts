@@ -5,7 +5,7 @@ import pkg from "../package.json" with { type: "json" }
 
 await rm("app", { recursive: true, force: true })
 await mkdir("app")
-const name = pkg.name.split("/").pop()
+const name = pkg.productName
 await writeFile("app/package.json", JSON.stringify({ name, version: pkg.version, main: "main.js", type: "module" }))
 await build({ entryPoints: ["src/main.ts"], platform: "node", format: "esm", outfile: "app/main.js" })
 
@@ -31,6 +31,7 @@ const hash = createHash("sha256").update(script).digest("base64")
 const license = await readFile("../node_modules/sonolus-next-rush-engine/LICENSE.txt", "utf8")
 const css = await readFile("src/style.css", "utf8")
 const html = (await readFile("src/index.html", "utf8"))
+    .replaceAll("PRODUCT_NAME", name)
     .replace("SCRIPT_HASH", hash)
     .replace("/* STYLE */", () => css)
     .replace("/* SCRIPT */", () => script)
