@@ -1,27 +1,27 @@
-# sonolus-next-rush-preview
+# sonolus-renderer
 
 A web chart player that runs compiled Sonolus Watch engines and LevelData in Rust and WebAssembly. The supplied engine defines how notes, slides, stages, and timing behave. The player supports Watch mode for chart autoplay and requires WebAssembly and a WebGL or Canvas 2D context.
 
 ## Play local charts
 
-Download `sonolus-next-rush-preview.html` from [Releases](https://github.com/UntitledCharts/sonolus-next-rush-preview/releases) and open it in a current browser. This single file includes the Next Rush Watch engine, a basic skin, the worker and the WebAssembly runtime. It runs offline without a local server. You can also serve the same file as a static page. Some mobile file viewers block scripts, so open the hosted page in a browser if the downloaded file cannot run.
+Download `sonolus-renderer.html` from [Releases](https://github.com/UntitledCharts/sonolus-renderer/releases) and open it in a current browser. This single file includes the Next Rush Watch engine, a basic skin, the worker and the WebAssembly runtime. It runs offline without a local server. You can also serve the same file as a static page. Some mobile file viewers block scripts, so open the hosted page in a browser if the downloaded file cannot run.
 
 Choose a LevelData file (plain JSON or gzip, including `.nsld`), optionally add music and a matching replay, then select **Open preview** and press **Play**. **Change files** pauses playback and keeps the selections. **Reset** clears them. Under **Additional resources and custom engine**, and its **Individual files** section, you can supply a skin or particles with their textures, effects with their audio, a background, a music video, or another Watch engine with its configuration and optional ROM. Use the matching resource files for the intended appearance and sound. You can also choose Sonolus collection packages (`.scp`) under **Engine**, **Skin**, **Background**, **Particles** and **Sound effects (.scp)**. An engine package supplies the engine's Watch data, configuration and ROM, along with its own skin, background, effect and particles when the package contains their files. A skin, background, particle or sound effect package replaces the engine's own. If a package holds several items of that kind, pick one from the list that appears. Individually selected files take precedence over packages. The **×** beside a selected file removes it without resetting the other files. Playback reads the files locally.
 
 The desktop downloads run the same player inside Electron. Extract the entire archive before opening the app.
 
-| System | Archive suffix | Open |
+| System | Archive | Open |
 | --- | --- | --- |
-| Windows x64 | `-win32-x64.zip` | `sonolus-next-rush-preview.exe` |
-| macOS Apple silicon | `-darwin-arm64.zip` | `sonolus-next-rush-preview.app` |
-| macOS Intel | `-darwin-x64.zip` | `sonolus-next-rush-preview.app` |
-| Linux x64 | `-linux-x64.tar.gz` | `sonolus-next-rush-preview` |
+| Windows x64 | `sonolus-renderer-win32-x64.zip` | `sonolus-renderer.exe` |
+| macOS Apple silicon | `sonolus-renderer-darwin-arm64.zip` | `sonolus-renderer.app` |
+| macOS Intel | `sonolus-renderer-darwin-x64.zip` | `sonolus-renderer.app` |
+| Linux x64 | `sonolus-renderer-linux-x64.tar.gz` | `sonolus-renderer` |
 
 These builds have no publisher signature or Apple notarization. Your operating system may restrict them. The standalone HTML works independently of Electron.
 
 ## Embed the player
 
-Download the npm tarball from the [latest release](https://github.com/UntitledCharts/sonolus-next-rush-preview/releases/latest) and install it using the downloaded file's path.
+Download the npm tarball `sonolus-renderer-<version>.tgz` from the [latest release](https://github.com/UntitledCharts/sonolus-renderer/releases/latest) and install it using the downloaded file's path.
 
 ```sh
 npm install ./path/to/downloaded-package.tgz
@@ -323,7 +323,7 @@ In [unch-frontend](https://github.com/UntitledCharts/unch-frontend), install the
 
 ## Python hosting with FastAPI
 
-UntitledCharts’ [FastAPI web server](https://github.com/UntitledCharts/sonolus-server-web-fastapi) serves its `dist/` directory at `<prefix>/dist/`. Extract `sonolus-next-rush-preview.zip` from [the latest release](https://github.com/UntitledCharts/sonolus-next-rush-preview/releases/latest) into the FastAPI project’s `dist/sonolus-next-rush-preview/` directory. For a local build, copy `dist/*.js` and `dist/sonolus_next_rush_preview*.wasm` there instead. In that directory, save the resource URLs in `assets.json` using the same keys as `source` above, and add this `index.html`.
+UntitledCharts’ [FastAPI web server](https://github.com/UntitledCharts/sonolus-server-web-fastapi) serves its `dist/` directory at `<prefix>/dist/`. Extract `sonolus-renderer.zip` from [the latest release](https://github.com/UntitledCharts/sonolus-renderer/releases/latest) into the FastAPI project’s `dist/sonolus-renderer/` directory. For a local build, copy `dist/*.js` and `dist/sonolus_next_rush_preview*.wasm` there instead. In that directory, save the resource URLs in `assets.json` using the same keys as `source` above, and add this `index.html`.
 
 ```html
 <!doctype html>
@@ -339,7 +339,7 @@ UntitledCharts’ [FastAPI web server](https://github.com/UntitledCharts/sonolus
 </script>
 ```
 
-Run `python main.py` from the FastAPI project and open `<prefix>/dist/sonolus-next-rush-preview/index.html`. For private buckets, serve the resource URL object from an authenticated Python route that generates fresh presigned URLs and fetch that route in place of `./assets.json`.
+Run `python main.py` from the FastAPI project and open `<prefix>/dist/sonolus-renderer/index.html`. For private buckets, serve the resource URL object from an authenticated Python route that generates fresh presigned URLs and fetch that route in place of `./assets.json`.
 
 ## Render a frame with WASI 0.3
 

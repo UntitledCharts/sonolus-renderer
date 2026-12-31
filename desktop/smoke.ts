@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises"
 import { crc32, deflateRawSync, deflateSync, gzipSync } from "node:zlib"
 import { pathToFileURL } from "node:url"
 import { resolve } from "node:path"
+import pkg from "../package.json" with { type: "json" }
 import { uscToLevelData } from "sonolus-next-rush-engine"
 
 const chart = uscToLevelData({
@@ -228,7 +229,7 @@ if (process.argv.includes("--html")) {
     }
 } else {
     const app = await electron.launch({
-        executablePath: resolve("out/sonolus-next-rush-preview-linux-x64/sonolus-next-rush-preview"),
+        executablePath: resolve("out", `${pkg.productName}-linux-x64`, pkg.productName),
         args: ["--disable-gpu"],
         timeout: 15000,
     })

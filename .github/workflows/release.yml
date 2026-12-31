@@ -20,6 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       desktop: ${{ steps.targets.outputs.desktop }}
+      renderer: ${{ steps.targets.outputs.renderer }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -47,9 +48,11 @@ jobs:
       - run: npm run check
       # Older tags already build and run Playwright in their check script.
       - run: npm run test:release --if-present
-      - name: Detect desktop support in this tag
+      - name: Read product name and desktop support from the tag
         id: targets
         run: |
+          renderer=$(jq -r '.productName // (.name | split("/") | last)' package.json)
+          echo "renderer=$renderer" >> "$GITHUB_OUTPUT"
           if [[ -f desktop/package-lock.json ]]; then
             echo "desktop=true" >> "$GITHUB_OUTPUT"
           fi
@@ -67,18 +70,23 @@ jobs:
           path: desktop/app/
           if-no-files-found: error
       - name: Package renderer
+        env:
+          RENDERER: ${{ steps.targets.outputs.renderer }}
         run: |
-          assets="$RUNNER_TEMP/preview-assets"
+          assets="$RUNNER_TEMP/renderer-assets"
           mkdir -p "$assets"
           if [[ -f desktop/app/index.html ]]; then
-            cp desktop/app/index.html "$assets/sonolus-next-rush-preview.html"
+            cp desktop/app/index.html "$assets/$RENDERER.html"
           fi
-          npm pack --ignore-scripts --pack-destination "$assets"
-          zip -j "$assets/sonolus-next-rush-preview.zip" dist/*.js dist/*.d.ts dist/*.wasm
+          tarball=$(npm pack --silent --ignore-scripts --pack-destination "$assets")
+          if jq -e '.productName' package.json > /dev/null; then
+            mv "$assets/$tarball" "$assets/$RENDERER-$(jq -r .version package.json).tgz"
+          fi
+          zip -j "$assets/$RENDERER.zip" dist/*.js dist/*.d.ts dist/*.wasm
       - uses: actions/upload-artifact@v7
         with:
-          name: sonolus-next-rush-preview
-          path: ${{ runner.temp }}/preview-assets/
+          name: ${{ steps.targets.outputs.renderer }}
+          path: ${{ runner.temp }}/renderer-assets/
           if-no-files-found: error
           compression-level: 0
 
@@ -91,7 +99,7 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     env:
-      ARTIFACT_NAME: sonolus-next-rush-preview-${{ matrix.os }}
+      ARTIFACT_NAME: ${{ needs.build.outputs.renderer }}-${{ matrix.os }}
     steps: &package-desktop
       - uses: actions/checkout@v6
         with:
@@ -121,12 +129,14 @@ jobs:
       - name: Archive desktop app
         shell: bash
         working-directory: desktop/out
+        env:
+          RENDERER: ${{ needs.build.outputs.renderer }}
         run: |
           mkdir -p ../assets
-          for dir in sonolus-next-rush-preview-*; do
+          for dir in "$RENDERER"-*; do
             case "$dir" in
               *-linux-*) tar czf "../assets/$dir.tar.gz" "$dir" ;;
-              *-darwin-*) ditto -c -k --keepParent "$dir/sonolus-next-rush-preview.app" "../assets/$dir.zip" ;;
+              *-darwin-*) ditto -c -k --keepParent "$dir/$RENDERER.app" "../assets/$dir.zip" ;;
               *-win32-*) 7z a -tzip "../assets/$dir.zip" "$dir" ;;
               *) exit 1 ;;
             esac
@@ -163,7 +173,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          pattern: sonolus-next-rush-preview*
+          pattern: ${{ needs.build.outputs.renderer }}*
           merge-multiple: true
           path: release-assets
       - &attach-assets
@@ -173,17 +183,18 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ inputs.release_tag || github.event.release.tag_name || github.ref_name }}
           DESKTOP: ${{ needs.build.outputs.desktop }}
+          RENDERER: ${{ needs.build.outputs.renderer }}
           REPLACE_ASSETS: ${{ github.event_name == 'release' || inputs.release_tag != '' }}
         shell: bash
         run: |
           if [[ "$MACOS" == true ]]; then
-            assets=(release-assets/sonolus-next-rush-preview-darwin-{arm64,x64}.zip)
+            assets=(release-assets/"$RENDERER"-darwin-{arm64,x64}.zip)
           else
-            assets=(release-assets/*.tgz release-assets/sonolus-next-rush-preview.zip)
+            assets=(release-assets/*.tgz release-assets/"$RENDERER".zip)
             if [[ -n "$DESKTOP" ]]; then
-              assets+=(release-assets/sonolus-next-rush-preview.html
-                       release-assets/sonolus-next-rush-preview-win32-x64.zip
-                       release-assets/sonolus-next-rush-preview-linux-x64.tar.gz)
+              assets+=(release-assets/"$RENDERER".html
+                       release-assets/"$RENDERER"-win32-x64.zip
+                       release-assets/"$RENDERER"-linux-x64.tar.gz)
             fi
           fi
           for asset in "${assets[@]}"; do
@@ -198,7 +209,7 @@ jobs:
             exit 0
           fi
 
-          release="$RUNNER_TEMP/preview-release.json"
+          release="$RUNNER_TEMP/renderer-release.json"
           gh api "$release_url" > "$release"
           immutable=$(jq -r '.immutable // false' "$release")
           if [[ "$REPLACE_ASSETS" == true && "$immutable" != true ]]; then

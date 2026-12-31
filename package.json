@@ -1,5 +1,6 @@
 {
   "name": "@untitledcharts/sonolus-next-rush-preview",
+  "productName": "sonolus-renderer",
   "version": "0.17.0",
   "type": "module",
   "exports": {
