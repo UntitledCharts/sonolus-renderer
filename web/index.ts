@@ -117,7 +117,7 @@ export class WatchPreview extends EventTarget {
     static async create(canvas: HTMLCanvasElement, source: PreviewSource, {
         worker, onProgress, renderer, bgmVolume = 1, sfxVolume = 1, tapIndicators, overrideReplayOptions, optionModes,
         touchTransform, touchLayout, rememberReplayOverride = true, reuseEngine = true, maxPixelRatio,
-        antialias = true, offscreen = false, relayout = false,
+        antialias = true, offscreen = false, relayout = false, watermark,
     }: CreateOptions = {}) {
         const bgmGain = volume(bgmVolume)
         const sfxGain = volume(sfxVolume)
@@ -127,6 +127,7 @@ export class WatchPreview extends EventTarget {
         const engine = instance ? workerEngine(instance, reuseEngine) : inlineEngine(reuseEngine)
         const fixed = source.runtime?.duration
         const player = new WatchPreview(canvas, engine, fixed !== undefined && Number.isFinite(fixed) && fixed > 0)
+        player.#watermark = watermark
         player.indicators = indicators
         player.transform = transform
         if (touchTransform === undefined) player.touchLayout = touchLayout
@@ -267,6 +268,7 @@ export class WatchPreview extends EventTarget {
     private modes: Record<string, OptionMode> = {}
     private prepAudio: AudioEvent[] = []
     private exporting: AbortController | null = null
+    #watermark: CreateOptions["watermark"]
     private engineOptionReads = new Set<string>()
     private hapticTimes: number[] = []
     private nextHaptic = 0
@@ -1058,7 +1060,7 @@ export class WatchPreview extends EventTarget {
                 speed: this.levelSpeed,
                 bgmVolume: this.bgmLevel,
                 sfxVolume: this.sfxLevel,
-            }) : null, { ...options, width, height, aspect, fps, signal })
+            }) : null, { ...options, width, height, aspect, fps, signal, watermark: this.#watermark })
         } finally {
             frames?.close()
             outer?.removeEventListener("abort", stop)
@@ -1132,6 +1134,9 @@ export async function mountWatchPreview(container: HTMLElement, source: PreviewS
         output { white-space:nowrap; font-variant-numeric:tabular-nums }
         .settings summary, .export summary { cursor:pointer; padding:5px 8px; border:1px solid var(--sonolus-preview-border, #525c72); border-radius:var(--sonolus-preview-radius, 4px); background:var(--sonolus-preview-summary-background, transparent) }
         .settings-panel { position:absolute; inset:auto 6px 44px auto; width:min(340px, calc(100% - 12px)); max-height:calc(100% - 50px); box-sizing:border-box; overflow:auto; padding:10px; background:var(--sonolus-preview-panel-background, #171a22); border:1px solid var(--sonolus-preview-border, #525c72); border-radius:var(--sonolus-preview-panel-radius, 6px) }
+        [part~="settings-categories"] { display:flex; gap:var(--sonolus-preview-gap, 4px); overflow-x:auto; scrollbar-width:thin; padding:2px 0 6px }
+        [part~="settings-category"] { flex:1 0 auto; padding-inline:6px; white-space:nowrap; cursor:pointer; outline-offset:-2px }
+        [part~="settings-category-active"] { color:var(--sonolus-preview-accent, #93abff); border-color:currentColor; box-shadow:inset 0 -2px currentColor }
         .settings-panel fieldset { min-width:0; margin:0 0 8px; border:1px solid var(--sonolus-preview-border, #525c72); border-radius:var(--sonolus-preview-radius, 4px) }
         .settings-panel label { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:3px 0 }
         .settings-panel input[type=range], .settings-panel select { width:40%; min-width:0; accent-color:var(--sonolus-preview-accent, #93abff) }

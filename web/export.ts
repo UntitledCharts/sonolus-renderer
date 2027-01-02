@@ -20,7 +20,7 @@ export interface ExportVideoOptions {
      */
     ffmpeg?: FfmpegSource | false
     /**
-     * Up to two lines of your own under the watermark, in its style. Line breaks become spaces, and text wider than
+     * Up to two lines under the watermark, ignored when the site disables it. Line breaks become spaces, and text wider than
      * half the video is cut short with "...".
      */
     watermarkLines?: readonly string[]
@@ -241,13 +241,13 @@ const watermarkText = "Rendered by UntitledCharts"
  * Its opacity is part of the picture, so the renderer draws it over each frame as it is, on the GPU, instead of every
  * frame being copied once more to put it on.
  */
-export function watermarkStamp(width: number, height: number, extra: readonly string[]): Stamp {
+function watermarkStamp(width: number, height: number, title: string, extra: readonly string[]): Stamp {
     const size = Math.max(10, Math.round(height / 45))
     const font = `600 ${size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`
     const measure = new OffscreenCanvas(1, 1).getContext("2d")
     if (!measure) throw new Error("This browser cannot draw video frames")
     measure.font = font
-    const lines = [watermarkText, ...extra.flatMap(line => fitLine(measure, line, width / 2))]
+    const lines = [title, ...extra].flatMap(line => fitLine(measure, line, width / 2))
     const measured = lines.map(line => measure.measureText(line))
     const ascent = Math.ceil(measured[0].actualBoundingBoxAscent)
     const descent = Math.ceil(measured[measured.length - 1].actualBoundingBoxDescent)
@@ -311,7 +311,7 @@ function queueDrained(encoder: VideoEncoder, limit: number) {
 
 /** Renders and encodes every frame, then the sound track, into an MP4 file. */
 export async function encodeVideo<F>(source: FrameSource<F>, audioMix: (() => AudioMix) | null, options: Required<Pick<ExportVideoOptions, "fps">>
-    & ExportVideoOptions & { width: number; height: number; aspect: number }): Promise<ExportedVideo> {
+    & ExportVideoOptions & { width: number; height: number; aspect: number; watermark?: boolean | string }): Promise<ExportedVideo> {
     const { width, height, fps, signal, onProgress } = options
     const videoConfig = await chooseVideoConfig(width, height, fps, options.bitrate)
     const sampleRate = 48000, channels = 2
@@ -331,15 +331,19 @@ export async function encodeVideo<F>(source: FrameSource<F>, audioMix: (() => Au
     video.configure(videoConfig)
     const audio = audioConfig ? new AudioEncoder({ output: (chunk, metadata) => muxer.addAudio(chunk, metadata), error: fail }) : null
     audio?.configure(audioConfig!)
-    const viewport = fitViewport(width, height, options.aspect)
-    const stamp = watermarkStamp(viewport.width, viewport.height, options.watermarkLines ?? [])
-    stamp.left += viewport.left
-    stamp.top += viewport.top
-    await source.watermark(stamp)
+    const { watermark } = options
     const total = Math.max(1, Math.ceil((source.end - source.start) * fps))
     const videoShare = fallback ? 0.85 : audio ? 0.92 : 1
     let next: Promise<F> | null = null
     try {
+        if (watermark !== false) {
+            const viewport = fitViewport(width, height, options.aspect)
+            const title = typeof watermark === "string" && watermark.trim() ? watermark : watermarkText
+            const stamp = watermarkStamp(viewport.width, viewport.height, title, options.watermarkLines ?? [])
+            stamp.left += viewport.left
+            stamp.top += viewport.top
+            await source.watermark(stamp)
+        }
         const keyInterval = fps * 2
         // the runtime works out the next frame while this one is drawn and encoded
         next = source.prepare(source.start, true)
@@ -392,7 +396,7 @@ export async function encodeVideo<F>(source: FrameSource<F>, audioMix: (() => Au
     } finally {
         // a frame asked for before a cancel is not needed any more
         next?.catch(() => undefined)
-        await Promise.resolve(source.watermark(null)).catch(() => undefined)
+        if (watermark !== false) await Promise.resolve(source.watermark(null)).catch(() => undefined)
         if (video.state !== "closed") video.close()
         if (audio && audio.state !== "closed") audio.close()
         fallback?.close()

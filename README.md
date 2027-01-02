@@ -139,7 +139,7 @@ To build your own controls, mount with `mountWatchPreview(container, source, { c
 
 ### Engine settings
 
-Open **Settings** in the built-in playback controls to edit the engine's sliders, toggles, and select options. The controls come from `EngineConfiguration`. The panel lists options from the supplied engine. An option is disabled when the compiled Watch program can be shown to skip it and the player has no use for it. Indirect or unknown option reads stay enabled.
+Open **Settings** in the built-in playback controls to edit the engine's sliders, toggles, and select options. The controls come from `EngineConfiguration`. When multiple categories have visible options, tabs above the engine options follow the order in `optionCategories`. Select a tab to see only its options. Options without a category appear under **Uncategorized**. Switching tabs keeps pending edits, and **Apply** saves changes across all categories. An option is disabled when the compiled Watch program can be shown to skip it and the player has no use for it. Indirect or unknown option reads stay enabled.
 
 - **Music volume** and **Sound effect volume** change the mix immediately. Set `preview.bgmVolume` and `preview.sfxVolume` from `0` to `1`, or pass those values as initial mount options. `volumechange` fires when either volume changes.
 - **Speed** plays the level faster or slower the way Sonolus does. It scales the chart's BPMs and the BGM rate, while notes keep approaching at the engine's **Note speed** and effects keep their own pace. Changing it keeps the current point in the chart. A replay always plays at the speed it was recorded at.
@@ -152,7 +152,13 @@ Use `source.runtime.options` for initial overrides. A custom settings UI can rea
 
 Style the settings UI with `::part(settings-toggle)`, `::part(settings-panel)`, `::part(settings-group)`, `::part(settings-heading)`, `::part(settings-row)`, `::part(settings-unavailable)`, `::part(settings-label)`, `::part(settings-input)`, `::part(settings-slider)`, `::part(settings-checkbox)`, `::part(settings-select)`, `::part(settings-color)`, `::part(settings-value)`, `::part(settings-apply)`, `::part(settings-actions)`, and `::part(settings-error)`. The **Apply** button appears once an engine setting differs from the applied value, in `::part(settings-actions)`, a bar pinned to the bottom of the panel, so it stays in view however far the panel is scrolled. The volume sliders also expose `::part(bgm-volume)` and `::part(sfx-volume)`, and the tap indicator group exposes `::part(tap-indicators)`. The FPS counter's row and checkbox are `::part(fps-counter-row)` and `::part(fps-counter-toggle)`.
 
+Style the category bar, tabs, selected tab and content with `settings-categories`, `settings-category`, `settings-category-active` and `settings-category-panel`. Named categories also expose `settings-category-tab-<key>` and `settings-category-panel-<key>`. The key comes from the engine's category name with whitespace replaced by hyphens and stays the same across languages.
+
 ```css
+.sonolus-next-rush-preview::part(settings-categories) { flex-wrap: wrap; gap: 4px; }
+.sonolus-next-rush-preview::part(settings-category) { border-radius: 1em; }
+.sonolus-next-rush-preview::part(settings-category-active) { background: #93abff; color: #12141b; box-shadow: none; }
+.sonolus-next-rush-preview::part(settings-category-tab-graphics) { font-weight: 700; }
 .sonolus-next-rush-preview::part(settings-panel) { background: #262642; }
 .sonolus-next-rush-preview::part(bgm-volume) { accent-color: #f46c91; }
 ```
@@ -208,11 +214,26 @@ Sites can restyle the built-in UI with CSS custom properties on the container or
 
 ### Export video
 
-`await preview.exportVideo({ height: 1080 })` renders the whole chart with the current settings into an MP4 file at 16:9 and resolves with `{ blob, width, height, fps, codec, audio }`. Replays keep their recorded aspect ratio inside the 16:9 frame, with black bars where needed. Every exported video carries a small "Rendered by UntitledCharts" watermark in the bottom left corner of the stage. Pass `watermarkLines` to add up to two lines of your own under it, in the same style. Line breaks in a line become spaces, and text wider than half the video is cut short with "...". Choose `height` from 480 to 2160 (`exportHeights` lists 480, 720, 1080, 1440, and 2160), and `fps` of 30 or 60. The defaults are 1080p at 60 fps. The export uses WebCodecs with the device's hardware encoder where it has one, trying H.264, HEVC, VP9, then AV1. It mixes the music and sound effects offline at 48 kHz in AAC or Opus. Where WebCodecs cannot encode audio, as in Safari before 26, the export loads ffmpeg.wasm once it starts and encodes AAC with it. By default that is `@ffmpeg/core` 0.12.10 from jsDelivr, about 32 MB. Pass `ffmpeg: { core, wasm }` with the URLs of its `dist/esm/ffmpeg-core.js` and `ffmpeg-core.wasm` to host it yourself, or `ffmpeg: false` to export those videos without sound. `@ffmpeg/core` is GPL-licensed and is not part of this package. Frames are drawn on the player's own canvas and encoded as they are drawn, so memory stays low on phones even for 4K. The runtime works out the next frame while the current one is encoded.
+`await preview.exportVideo({ height: 1080 })` renders the whole chart with the current settings into an MP4 file at 16:9 and resolves with `{ blob, width, height, fps, codec, audio }`. Replays keep their recorded aspect ratio inside the 16:9 frame, with black bars where needed. Choose `height` from 480 to 2160 (`exportHeights` lists 480, 720, 1080, 1440, and 2160), and `fps` of 30 or 60. The defaults are 1080p at 60 fps. The export uses WebCodecs with the device's hardware encoder where it has one, trying H.264, HEVC, VP9, then AV1. It mixes the music and sound effects offline at 48 kHz in AAC or Opus. Where WebCodecs cannot encode audio, as in Safari before 26, the export loads ffmpeg.wasm once it starts and encodes AAC with it. By default that is `@ffmpeg/core` 0.12.10 from jsDelivr, about 32 MB. Pass `ffmpeg: { core, wasm }` with the URLs of its `dist/esm/ffmpeg-core.js` and `ffmpeg-core.wasm` to host it yourself, or `ffmpeg: false` to export those videos without sound. `@ffmpeg/core` is GPL-licensed and is not part of this package. Frames are drawn on the player's own canvas and encoded as they are drawn, so memory stays low on phones even for 4K. The runtime works out the next frame while the current one is encoded.
 
 Playback pauses during the export, and the player returns to its position and size afterwards. Pass `onProgress` to follow progress from 0 to 1, and an `AbortSignal` as `signal`, or call `preview.cancelExport()`, to stop. The promise then rejects with an `AbortError`. `exportstart` and `exportend` fire around it, and `preview.isExporting` is true in between. `exportSupported()` tells you whether the browser can export. `audio: false` leaves out the sound track, and `bitrate` sets the video bit rate.
 
 `mountWatchPreview(container, source, { exportVideo: true })` adds an export button with a resolution and frame rate picker, progress, cancel, and download link. It is off by default so existing layouts do not change. Its parts are `export-toggle`, `export-panel`, `export-resolution`, `export-fps`, `export-progress`, `export-status`, `export-start`, `export-cancel`, and `export-download`. When an export finishes, the player dispatches `videoexport` with the result as its `detail`.
+
+#### Site watermark
+
+Set `watermark` when calling `mountWatchPreview` or `WatchPreview.create`. The site controls the watermark for both the built-in export button and `preview.exportVideo()`. Viewers have no toggle, and individual exports cannot override this setting.
+
+```ts
+const preview = await mountWatchPreview(container, source, {
+    exportVideo: true,
+    watermark: "My Chart Site",
+})
+```
+
+Omit `watermark` or set it to `true` to show “Rendered by UntitledCharts” in the bottom left of the stage. A nonempty string replaces that text. Set `watermark: false` to hide the entire watermark, including any extra lines.
+
+Pass `watermarkLines` to `preview.exportVideo()` to add up to two lines below the site text. Line breaks become spaces. Lines wider than half the stage are shortened with “...”.
 
 ### Music video
 

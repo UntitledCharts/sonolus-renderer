@@ -232,10 +232,80 @@ function tapIndicatorGroup(player: WatchPreview, report: (error: unknown) => voi
     }
 }
 
+function engineCategories(form: HTMLFormElement, groups: Map<string, HTMLFieldSetElement>, player: WatchPreview) {
+    const titles = new Map(player.optionCategories.map(category => [category.name, category.title]))
+    const keys = [...new Set([...titles.keys(), ...groups.keys()])].filter(key => groups.has(key))
+    const title = (key: string, translate: Translate) => translate(titles.get(key) ?? (key || "uncategorized"), key)
+    if (keys.length < 2) {
+        const [key] = keys
+        const group = groups.get(key)
+        if (group) form.append(group)
+        if (!key || !group) return
+        const legend = document.createElement("legend")
+        legend.setAttribute("part", "settings-heading")
+        group.prepend(legend)
+        return (translate: Translate) => { legend.textContent = title(key, translate) }
+    }
+
+    const list = document.createElement("div")
+    list.setAttribute("role", "tablist")
+    list.setAttribute("part", "settings-categories")
+    form.append(list)
+    const tabs = keys.map((key, index) => {
+        const tab = document.createElement("button")
+        tab.type = "button"
+        tab.id = `engine-category-${index}`
+        tab.setAttribute("role", "tab")
+        tab.setAttribute("part", "settings-category")
+        const panel = document.createElement("div")
+        panel.id = `engine-options-${index}`
+        panel.setAttribute("role", "tabpanel")
+        panel.setAttribute("part", "settings-category-panel")
+        if (key) {
+            const suffix = key.replace(/\s+/g, "-")
+            tab.part.add(`settings-category-tab-${suffix}`)
+            panel.part.add(`settings-category-panel-${suffix}`)
+        }
+        panel.setAttribute("aria-labelledby", tab.id)
+        tab.setAttribute("aria-controls", panel.id)
+        panel.append(groups.get(key)!)
+        form.append(panel)
+        list.append(tab)
+        tab.addEventListener("click", () => select(index))
+        tab.addEventListener("keydown", event => {
+            let next: number
+            switch (event.key) {
+                case "ArrowLeft": next = (index + keys.length - 1) % keys.length; break
+                case "ArrowRight": next = (index + 1) % keys.length; break
+                case "Home": next = 0; break
+                case "End": next = keys.length - 1; break
+                default: return
+            }
+            event.preventDefault()
+            event.stopPropagation()
+            select(next)
+            tabs[next].tab.focus()
+        })
+        return { tab, panel, key }
+    })
+    function select(index: number) {
+        tabs.forEach(({ tab, panel }, i) => {
+            const selected = i === index
+            tab.tabIndex = selected ? 0 : -1
+            tab.setAttribute("aria-selected", String(selected))
+            tab.part.toggle("settings-category-active", selected)
+            panel.hidden = !selected
+        })
+    }
+    select(0)
+    return (translate: Translate) => {
+        list.setAttribute("aria-label", translate("engineSettings"))
+        for (const { tab, key } of tabs) tab.textContent = title(key, translate)
+    }
+}
+
 export function createSettings(player: WatchPreview, translate: Translate, counter: FpsCounterToggle) {
-    const categories = new Map(player.optionCategories.map(category => [category.name, category.title]))
     const groups = new Map<string, HTMLFieldSetElement>()
-    const legends = new Map<string, HTMLLegendElement>()
     const details = document.createElement("details")
     details.className = "settings"
     const summary = document.createElement("summary")
@@ -252,13 +322,6 @@ export function createSettings(player: WatchPreview, translate: Translate, count
         if (!group) {
             group = document.createElement("fieldset")
             group.setAttribute("part", "settings-group")
-            if (key) {
-                const legend = document.createElement("legend")
-                legend.setAttribute("part", "settings-heading")
-                legends.set(key, legend)
-                group.append(legend)
-            }
-            form.append(group)
             groups.set(key, group)
         }
         const available = player.isOptionAvailable(option.name)
@@ -266,6 +329,7 @@ export function createSettings(player: WatchPreview, translate: Translate, count
         group.append(input.row)
         return { name: option.name, available, ...input }
     })
+    const localizeCategories = engineCategories(form, groups, player)
     // a replay with recorded options plays them unless the viewer chooses their own
     const override = player.getRecordedOptions() && fields.length ? (() => {
         const group = document.createElement("fieldset")
@@ -427,7 +491,7 @@ export function createSettings(player: WatchPreview, translate: Translate, count
         fpsName.textContent = translate("fpsCounter")
         for (const input of volumes) input.localize(translate)
         taps?.localize(translate)
-        for (const [key, legend] of legends) legend.textContent = translate(categories.get(key) ?? key, key)
+        localizeCategories?.(translate)
         for (const input of fields) input.localize(translate)
     }
     localize(translate)

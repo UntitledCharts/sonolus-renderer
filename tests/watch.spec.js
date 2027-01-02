@@ -799,16 +799,37 @@ test("loads chart and textures concurrently and applies settings from the Next R
     expect(await settings.getByRole("combobox").count()).toBeGreaterThan(0)
     await expect(settings.getByRole("checkbox", { name: "Haptic", exact: true })).toBeDisabled()
     await expect(settings.getByRole("combobox", { name: "Vibration Mode", exact: true })).toHaveCount(0)
+    await expect(settings.getByRole("tab")).toHaveText(["Gameplay", "Graphics", "UI", "Audio", "Miscellaneous"])
+    const gameplay = settings.getByRole("tab", { name: "Gameplay" })
+    const graphics = settings.getByRole("tab", { name: "Graphics" })
+    await page.addStyleTag({ content: `
+        .sonolus-next-rush-preview::part(settings-category) { color: blue }
+        .sonolus-next-rush-preview::part(settings-category-active) { color: red }
+        .sonolus-next-rush-preview::part(settings-category-tab-graphics) { font-weight: 700 }
+    ` })
+    await expect(gameplay).toHaveCSS("color", "rgb(255, 0, 0)")
+    await expect(settings.getByRole("tabpanel")).toHaveCount(1)
+    await expect(settings.getByRole("combobox", { name: "Preview Display Mode" })).toHaveCount(0)
+    await speed.fill("10")
+    await gameplay.press("ArrowRight")
+    await expect(graphics).toBeFocused()
+    await expect(graphics).toHaveCSS("font-weight", "700")
+    await expect(graphics).toHaveCSS("color", "rgb(255, 0, 0)")
+    await expect(gameplay).toHaveCSS("color", "rgb(0, 0, 255)")
+    await expect(speed).toHaveCount(0)
     await expect(settings.getByRole("combobox", { name: "Preview Display Mode", exact: true })).toBeDisabled()
     await page.evaluate(() => { document.documentElement.lang = "ko-KR" })
     const korean = page.getByRole("form", { name: "엔진 설정" })
-    await expect(korean.getByRole("slider", { name: "노트 속도", exact: true })).toHaveValue("6")
+    await expect(korean.getByRole("tab", { name: "그래픽", selected: true })).toBeVisible()
     await expect(korean.getByRole("slider", { name: "롱 노트 불투명도", exact: true })).toBeVisible()
+    await korean.getByRole("tab", { name: "인터페이스" }).click()
     await expect(korean.getByRole("combobox", { name: "커스텀 점수 표시", exact: true }).locator("option[value='0']")).toHaveText("사용 안 함")
+    await korean.getByRole("tab", { name: "게임플레이" }).click()
+    await expect(korean.getByRole("slider", { name: "노트 속도", exact: true })).toHaveValue("10")
     await expect(page.getByRole("button", { name: "재생", exact: true })).toBeVisible()
     await page.evaluate(() => { document.documentElement.lang = "es-MX" })
+    await graphics.click()
     await expect(settings.getByRole("slider", { name: "Long Note Transparency", exact: true })).toBeVisible()
-    await speed.fill("10")
     await settings.getByRole("button", { name: "Apply" }).click()
     await expect(settings).not.toBeVisible()
     const applied = await page.evaluate(() => ({
@@ -1959,10 +1980,14 @@ test("locks a replay to its recorded options until the viewer's Watch options ov
         const preprocess = call("Execute", set(0, call("BeatToTime", value(4))), set(2, read(1)), set(4, read(4)), set(6, read(5)))
         const json = data => new Blob([JSON.stringify(data)])
         const configuration = {
+            optionCategories: [
+                { name: "watch", title: "Autoplay" },
+                { name: "lanes", title: "Layout" },
+            ],
             options: [
                 { name: "#SPEED", type: "slider", def: 1, min: 0.5, max: 2, step: 0.1 },
-                { name: "Lane Count", type: "slider", def: 3, min: 1, max: 12, step: 1 },
-                { name: "Watch Only", type: "toggle", def: 0 },
+                { name: "Lane Count", category: "lanes", type: "slider", def: 3, min: 1, max: 12, step: 1 },
+                { name: "Watch Only", category: "watch", type: "toggle", def: 0 },
                 { name: "Replay Only", type: "toggle", def: 0 },
                 { name: "Strict", type: "toggle", standard: true, def: 0 },
                 { name: "Rules", type: "select", standard: true, def: 0, values: ["A", "B", "C"] },
@@ -2061,12 +2086,16 @@ test("locks a replay to its recorded options until the viewer's Watch options ov
     const override = settings.getByRole("checkbox", { name: "Use my settings", exact: true })
     await expect(lanes).toHaveValue("9")
     await expect(lanes).toBeDisabled()
+    await expect(settings.getByRole("tab")).toHaveText(["Layout", "Uncategorized"])
+    await settings.getByRole("tab", { name: "Uncategorized" }).click()
     await expect(settings.getByText("The replay's recorded settings are in use.")).toBeVisible()
     await expect(settings.getByRole("checkbox", { name: "Watch Only", exact: true })).toHaveCount(0)
     await expect(settings.getByRole("checkbox", { name: "Replay Only", exact: true })).toBeVisible()
     await override.check()
+    await settings.getByRole("tab", { name: "Layout" }).click()
     await expect(lanes).toBeEnabled()
     await expect(lanes).toHaveValue("4")
+    await settings.getByRole("tab", { name: "Uncategorized" }).click()
     await expect(settings.getByRole("slider", { name: "Speed", exact: true })).toBeDisabled()
     const strict = settings.getByRole("checkbox", { name: "Strict", exact: true })
     const rules = settings.getByRole("combobox", { name: "Rules", exact: true })
@@ -2075,6 +2104,7 @@ test("locks a replay to its recorded options until the viewer's Watch options ov
     await expect(rules).toBeDisabled()
     await expect(rules).toHaveValue("2")
     await override.uncheck()
+    await settings.getByRole("tab", { name: "Layout" }).click()
     await expect(lanes).toHaveValue("9")
     expect(await page.evaluate(() => window.mounted.getWatchOptions()["Lane Count"])).toBe(4)
     await page.evaluate(() => window.mounted.dispose())
@@ -2201,7 +2231,7 @@ test("exports the chart as an MP4 video with its sound track and restores the pl
     await page.evaluate(() => window.player.dispose())
 })
 
-test("stamps the watermark, and the caller's lines under it, on every exported video, drawn on the page or in the worker", async ({ page }) => {
+test("customizes and disables the export watermark on the page and in the worker", async ({ page }) => {
     await page.goto(base)
     const result = await page.evaluate(async () => {
         const { WatchPreview, mountWatchPreview } = await import("/index.js")
@@ -2243,10 +2273,22 @@ test("stamps the watermark, and the caller's lines under it, on every exported v
         const container = document.createElement("div")
         container.style.cssText = "width:480px;height:270px"
         document.body.replaceChildren(container)
+        const settings = { height: 480, fps: 30, audio: false }
+        const branded = await mountWatchPreview(container, source, { exportVideo: true, watermark: "Site" })
+        const panel = container.firstElementChild.shadowRoot.querySelector('[part~="export-panel"]')
+        panel.querySelector('[part~="export-resolution"]').value = "480"
+        panel.querySelector('[part~="export-fps"]').value = "30"
+        const download = new Promise(resolve => branded.addEventListener("videoexport", e => resolve(e.detail.blob), { once: true }))
+        panel.requestSubmit()
+        const custom = await lit(await download)
+        branded.dispose()
+        const disabled = await mountWatchPreview(container, source, { controls: false, watermark: false })
+        const hidden = await lit((await disabled.exportVideo({ ...settings, watermarkLines: ["Hidden"] })).blob)
+        disabled.dispose()
         const mounted = await mountWatchPreview(container, source, { controls: false })
-        const worker = await lit((await mounted.exportVideo({ height: 480, fps: 30, audio: false })).blob)
-        const lines = await lit((await mounted.exportVideo({ height: 480, fps: 30, audio: false, watermarkLines: ["Chart by\nsomeone", "Played by someone"] })).blob)
-        const tooMany = await mounted.exportVideo({ height: 480, fps: 30, audio: false, watermarkLines: ["a", "b", "c"] }).then(() => null, error => error.name)
+        const worker = await lit((await mounted.exportVideo({ ...settings, watermark: false })).blob)
+        const lines = await lit((await mounted.exportVideo({ ...settings, watermarkLines: ["Chart by\nsomeone", "Played by someone"] })).blob)
+        const tooMany = await mounted.exportVideo({ ...settings, watermarkLines: ["a", "b", "c"] }).then(() => null, error => error.name)
         mounted.dispose()
         const canvas = document.createElement("canvas")
         canvas.style.cssText = "width:480px;height:270px"
@@ -2256,12 +2298,15 @@ test("stamps the watermark, and the caller's lines under it, on every exported v
             playArea: { width: 1200, height: 900 },
         })
         const inline = await WatchPreview.create(canvas, { ...source, replay }, { worker: false })
-        const onPage = await lit((await inline.exportVideo({ height: 480, fps: 30, audio: false })).blob)
-        const pageLine = await lit((await inline.exportVideo({ height: 480, fps: 30, audio: false, watermarkLines: ["Chart by someone"] })).blob)
+        const onPage = await lit((await inline.exportVideo(settings)).blob)
+        const pageLine = await lit((await inline.exportVideo({ ...settings, watermarkLines: ["Chart by someone"] })).blob)
         inline.dispose()
-        return { corners: { worker, onPage, lines, pageLine }, tooMany }
+        return { corners: { worker, onPage, lines, pageLine }, tooMany, custom, hidden }
     })
     const { worker, onPage, lines, pageLine } = result.corners
+    expect(result.custom.bottom).toBeGreaterThan(0)
+    expect(result.custom.bottom).toBeLessThan(worker.bottom)
+    expect(result.hidden).toMatchObject({ bottom: 0, above: 0, top: 0 })
     expect(worker.side).toBeGreaterThan(100)
     expect(onPage.side).toBeLessThan(10)
     for (const corner of Object.values(result.corners)) {

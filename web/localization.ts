@@ -7,6 +7,7 @@ const terms: Record<string, string[]> = {
     playbackPosition: ["Playback position", "재생 위치", "再生位置", "Vị trí phát", "Position de lecture", "Позиция воспроизведения"],
     chartPreview: ["Chart autoplay preview", "차트 자동 재생 미리보기", "譜面の自動再生プレビュー", "Xem trước tự động", "Aperçu automatique de la partition", "Автопроигрывание карты"],
     settings: ["Settings", "설정", "設定", "Cài đặt", "Paramètres", "Настройки"],
+    uncategorized: ["Uncategorized", "미분류", "未分類", "Chưa phân loại", "Sans catégorie", "Без категории"],
     engineSettings: ["Engine settings", "엔진 설정", "エンジン設定", "Cài đặt engine", "Paramètres du moteur", "Настройки движка"],
     apply: ["Apply", "적용", "適用", "Áp dụng", "Appliquer", "Применить"],
     applying: ["Applying…", "적용 중…", "適用中…", "Đang áp dụng…", "Application…", "Применение…"],
