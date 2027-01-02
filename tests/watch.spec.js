@@ -799,16 +799,37 @@ test("loads chart and textures concurrently and applies settings from the Next R
     expect(await settings.getByRole("combobox").count()).toBeGreaterThan(0)
     await expect(settings.getByRole("checkbox", { name: "Haptic", exact: true })).toBeDisabled()
     await expect(settings.getByRole("combobox", { name: "Vibration Mode", exact: true })).toHaveCount(0)
+    await expect(settings.getByRole("tab")).toHaveText(["Gameplay", "Graphics", "UI", "Audio", "Miscellaneous"])
+    const gameplay = settings.getByRole("tab", { name: "Gameplay" })
+    const graphics = settings.getByRole("tab", { name: "Graphics" })
+    await page.addStyleTag({ content: `
+        .sonolus-next-rush-preview::part(settings-category) { color: blue }
+        .sonolus-next-rush-preview::part(settings-category-active) { color: red }
+        .sonolus-next-rush-preview::part(settings-category-tab-graphics) { font-weight: 700 }
+    ` })
+    await expect(gameplay).toHaveCSS("color", "rgb(255, 0, 0)")
+    await expect(settings.getByRole("tabpanel")).toHaveCount(1)
+    await expect(settings.getByRole("combobox", { name: "Preview Display Mode" })).toHaveCount(0)
+    await speed.fill("10")
+    await gameplay.press("ArrowRight")
+    await expect(graphics).toBeFocused()
+    await expect(graphics).toHaveCSS("font-weight", "700")
+    await expect(graphics).toHaveCSS("color", "rgb(255, 0, 0)")
+    await expect(gameplay).toHaveCSS("color", "rgb(0, 0, 255)")
+    await expect(speed).toHaveCount(0)
     await expect(settings.getByRole("combobox", { name: "Preview Display Mode", exact: true })).toBeDisabled()
     await page.evaluate(() => { document.documentElement.lang = "ko-KR" })
     const korean = page.getByRole("form", { name: "엔진 설정" })
-    await expect(korean.getByRole("slider", { name: "노트 속도", exact: true })).toHaveValue("6")
+    await expect(korean.getByRole("tab", { name: "그래픽", selected: true })).toBeVisible()
     await expect(korean.getByRole("slider", { name: "롱 노트 불투명도", exact: true })).toBeVisible()
+    await korean.getByRole("tab", { name: "인터페이스" }).click()
     await expect(korean.getByRole("combobox", { name: "커스텀 점수 표시", exact: true }).locator("option[value='0']")).toHaveText("사용 안 함")
+    await korean.getByRole("tab", { name: "게임플레이" }).click()
+    await expect(korean.getByRole("slider", { name: "노트 속도", exact: true })).toHaveValue("10")
     await expect(page.getByRole("button", { name: "재생", exact: true })).toBeVisible()
     await page.evaluate(() => { document.documentElement.lang = "es-MX" })
+    await graphics.click()
     await expect(settings.getByRole("slider", { name: "Long Note Transparency", exact: true })).toBeVisible()
-    await speed.fill("10")
     await settings.getByRole("button", { name: "Apply" }).click()
     await expect(settings).not.toBeVisible()
     const applied = await page.evaluate(() => ({
@@ -1959,10 +1980,14 @@ test("locks a replay to its recorded options until the viewer's Watch options ov
         const preprocess = call("Execute", set(0, call("BeatToTime", value(4))), set(2, read(1)), set(4, read(4)), set(6, read(5)))
         const json = data => new Blob([JSON.stringify(data)])
         const configuration = {
+            optionCategories: [
+                { name: "watch", title: "Autoplay" },
+                { name: "lanes", title: "Layout" },
+            ],
             options: [
                 { name: "#SPEED", type: "slider", def: 1, min: 0.5, max: 2, step: 0.1 },
-                { name: "Lane Count", type: "slider", def: 3, min: 1, max: 12, step: 1 },
-                { name: "Watch Only", type: "toggle", def: 0 },
+                { name: "Lane Count", category: "lanes", type: "slider", def: 3, min: 1, max: 12, step: 1 },
+                { name: "Watch Only", category: "watch", type: "toggle", def: 0 },
                 { name: "Replay Only", type: "toggle", def: 0 },
                 { name: "Strict", type: "toggle", standard: true, def: 0 },
                 { name: "Rules", type: "select", standard: true, def: 0, values: ["A", "B", "C"] },
@@ -2061,12 +2086,16 @@ test("locks a replay to its recorded options until the viewer's Watch options ov
     const override = settings.getByRole("checkbox", { name: "Use my settings", exact: true })
     await expect(lanes).toHaveValue("9")
     await expect(lanes).toBeDisabled()
+    await expect(settings.getByRole("tab")).toHaveText(["Layout", "Uncategorized"])
+    await settings.getByRole("tab", { name: "Uncategorized" }).click()
     await expect(settings.getByText("The replay's recorded settings are in use.")).toBeVisible()
     await expect(settings.getByRole("checkbox", { name: "Watch Only", exact: true })).toHaveCount(0)
     await expect(settings.getByRole("checkbox", { name: "Replay Only", exact: true })).toBeVisible()
     await override.check()
+    await settings.getByRole("tab", { name: "Layout" }).click()
     await expect(lanes).toBeEnabled()
     await expect(lanes).toHaveValue("4")
+    await settings.getByRole("tab", { name: "Uncategorized" }).click()
     await expect(settings.getByRole("slider", { name: "Speed", exact: true })).toBeDisabled()
     const strict = settings.getByRole("checkbox", { name: "Strict", exact: true })
     const rules = settings.getByRole("combobox", { name: "Rules", exact: true })
@@ -2075,6 +2104,7 @@ test("locks a replay to its recorded options until the viewer's Watch options ov
     await expect(rules).toBeDisabled()
     await expect(rules).toHaveValue("2")
     await override.uncheck()
+    await settings.getByRole("tab", { name: "Layout" }).click()
     await expect(lanes).toHaveValue("9")
     expect(await page.evaluate(() => window.mounted.getWatchOptions()["Lane Count"])).toBe(4)
     await page.evaluate(() => window.mounted.dispose())

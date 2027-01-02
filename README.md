@@ -139,7 +139,7 @@ To build your own controls, mount with `mountWatchPreview(container, source, { c
 
 ### Engine settings
 
-Open **Settings** in the built-in playback controls to edit the engine's sliders, toggles, and select options. The controls come from `EngineConfiguration`. The panel lists options from the supplied engine. An option is disabled when the compiled Watch program can be shown to skip it and the player has no use for it. Indirect or unknown option reads stay enabled.
+Open **Settings** in the built-in playback controls to edit the engine's sliders, toggles, and select options. The controls come from `EngineConfiguration`. When multiple categories have visible options, tabs above the engine options follow the order in `optionCategories`. Select a tab to see only its options. Options without a category appear under **Uncategorized**. Switching tabs keeps pending edits, and **Apply** saves changes across all categories. An option is disabled when the compiled Watch program can be shown to skip it and the player has no use for it. Indirect or unknown option reads stay enabled.
 
 - **Music volume** and **Sound effect volume** change the mix immediately. Set `preview.bgmVolume` and `preview.sfxVolume` from `0` to `1`, or pass those values as initial mount options. `volumechange` fires when either volume changes.
 - **Speed** plays the level faster or slower the way Sonolus does. It scales the chart's BPMs and the BGM rate, while notes keep approaching at the engine's **Note speed** and effects keep their own pace. Changing it keeps the current point in the chart. A replay always plays at the speed it was recorded at.
@@ -152,7 +152,13 @@ Use `source.runtime.options` for initial overrides. A custom settings UI can rea
 
 Style the settings UI with `::part(settings-toggle)`, `::part(settings-panel)`, `::part(settings-group)`, `::part(settings-heading)`, `::part(settings-row)`, `::part(settings-unavailable)`, `::part(settings-label)`, `::part(settings-input)`, `::part(settings-slider)`, `::part(settings-checkbox)`, `::part(settings-select)`, `::part(settings-color)`, `::part(settings-value)`, `::part(settings-apply)`, `::part(settings-actions)`, and `::part(settings-error)`. The **Apply** button appears once an engine setting differs from the applied value, in `::part(settings-actions)`, a bar pinned to the bottom of the panel, so it stays in view however far the panel is scrolled. The volume sliders also expose `::part(bgm-volume)` and `::part(sfx-volume)`, and the tap indicator group exposes `::part(tap-indicators)`. The FPS counter's row and checkbox are `::part(fps-counter-row)` and `::part(fps-counter-toggle)`.
 
+Style the category bar, tabs, selected tab and content with `settings-categories`, `settings-category`, `settings-category-active` and `settings-category-panel`. Named categories also expose `settings-category-tab-<key>` and `settings-category-panel-<key>`. The key comes from the engine's category name with whitespace replaced by hyphens and stays the same across languages.
+
 ```css
+.sonolus-next-rush-preview::part(settings-categories) { flex-wrap: wrap; gap: 4px; }
+.sonolus-next-rush-preview::part(settings-category) { border-radius: 1em; }
+.sonolus-next-rush-preview::part(settings-category-active) { background: #93abff; color: #12141b; box-shadow: none; }
+.sonolus-next-rush-preview::part(settings-category-tab-graphics) { font-weight: 700; }
 .sonolus-next-rush-preview::part(settings-panel) { background: #262642; }
 .sonolus-next-rush-preview::part(bgm-volume) { accent-color: #f46c91; }
 ```

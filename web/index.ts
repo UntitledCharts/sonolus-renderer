@@ -1134,6 +1134,9 @@ export async function mountWatchPreview(container: HTMLElement, source: PreviewS
         output { white-space:nowrap; font-variant-numeric:tabular-nums }
         .settings summary, .export summary { cursor:pointer; padding:5px 8px; border:1px solid var(--sonolus-preview-border, #525c72); border-radius:var(--sonolus-preview-radius, 4px); background:var(--sonolus-preview-summary-background, transparent) }
         .settings-panel { position:absolute; inset:auto 6px 44px auto; width:min(340px, calc(100% - 12px)); max-height:calc(100% - 50px); box-sizing:border-box; overflow:auto; padding:10px; background:var(--sonolus-preview-panel-background, #171a22); border:1px solid var(--sonolus-preview-border, #525c72); border-radius:var(--sonolus-preview-panel-radius, 6px) }
+        [part~="settings-categories"] { display:flex; gap:var(--sonolus-preview-gap, 4px); overflow-x:auto; scrollbar-width:thin; padding:2px 0 6px }
+        [part~="settings-category"] { flex:1 0 auto; padding-inline:6px; white-space:nowrap; cursor:pointer; outline-offset:-2px }
+        [part~="settings-category-active"] { color:var(--sonolus-preview-accent, #93abff); border-color:currentColor; box-shadow:inset 0 -2px currentColor }
         .settings-panel fieldset { min-width:0; margin:0 0 8px; border:1px solid var(--sonolus-preview-border, #525c72); border-radius:var(--sonolus-preview-radius, 4px) }
         .settings-panel label { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:3px 0 }
         .settings-panel input[type=range], .settings-panel select { width:40%; min-width:0; accent-color:var(--sonolus-preview-accent, #93abff) }
