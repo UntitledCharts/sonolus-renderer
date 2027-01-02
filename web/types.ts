@@ -8,6 +8,8 @@ export interface CreateOptions {
     worker?: Worker | false
     onProgress?: (value: number) => void
     renderer?: "auto" | "canvas2d"
+    /** The site can replace the default video watermark with a string or hide all lines with false. */
+    watermark?: boolean | string
     bgmVolume?: number
     sfxVolume?: number
     tapIndicators?: Partial<TapIndicators>

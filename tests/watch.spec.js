@@ -2201,7 +2201,7 @@ test("exports the chart as an MP4 video with its sound track and restores the pl
     await page.evaluate(() => window.player.dispose())
 })
 
-test("stamps the watermark, and the caller's lines under it, on every exported video, drawn on the page or in the worker", async ({ page }) => {
+test("customizes and disables the export watermark on the page and in the worker", async ({ page }) => {
     await page.goto(base)
     const result = await page.evaluate(async () => {
         const { WatchPreview, mountWatchPreview } = await import("/index.js")
@@ -2243,10 +2243,22 @@ test("stamps the watermark, and the caller's lines under it, on every exported v
         const container = document.createElement("div")
         container.style.cssText = "width:480px;height:270px"
         document.body.replaceChildren(container)
+        const settings = { height: 480, fps: 30, audio: false }
+        const branded = await mountWatchPreview(container, source, { exportVideo: true, watermark: "Site" })
+        const panel = container.firstElementChild.shadowRoot.querySelector('[part~="export-panel"]')
+        panel.querySelector('[part~="export-resolution"]').value = "480"
+        panel.querySelector('[part~="export-fps"]').value = "30"
+        const download = new Promise(resolve => branded.addEventListener("videoexport", e => resolve(e.detail.blob), { once: true }))
+        panel.requestSubmit()
+        const custom = await lit(await download)
+        branded.dispose()
+        const disabled = await mountWatchPreview(container, source, { controls: false, watermark: false })
+        const hidden = await lit((await disabled.exportVideo({ ...settings, watermarkLines: ["Hidden"] })).blob)
+        disabled.dispose()
         const mounted = await mountWatchPreview(container, source, { controls: false })
-        const worker = await lit((await mounted.exportVideo({ height: 480, fps: 30, audio: false })).blob)
-        const lines = await lit((await mounted.exportVideo({ height: 480, fps: 30, audio: false, watermarkLines: ["Chart by\nsomeone", "Played by someone"] })).blob)
-        const tooMany = await mounted.exportVideo({ height: 480, fps: 30, audio: false, watermarkLines: ["a", "b", "c"] }).then(() => null, error => error.name)
+        const worker = await lit((await mounted.exportVideo({ ...settings, watermark: false })).blob)
+        const lines = await lit((await mounted.exportVideo({ ...settings, watermarkLines: ["Chart by\nsomeone", "Played by someone"] })).blob)
+        const tooMany = await mounted.exportVideo({ ...settings, watermarkLines: ["a", "b", "c"] }).then(() => null, error => error.name)
         mounted.dispose()
         const canvas = document.createElement("canvas")
         canvas.style.cssText = "width:480px;height:270px"
@@ -2256,12 +2268,15 @@ test("stamps the watermark, and the caller's lines under it, on every exported v
             playArea: { width: 1200, height: 900 },
         })
         const inline = await WatchPreview.create(canvas, { ...source, replay }, { worker: false })
-        const onPage = await lit((await inline.exportVideo({ height: 480, fps: 30, audio: false })).blob)
-        const pageLine = await lit((await inline.exportVideo({ height: 480, fps: 30, audio: false, watermarkLines: ["Chart by someone"] })).blob)
+        const onPage = await lit((await inline.exportVideo(settings)).blob)
+        const pageLine = await lit((await inline.exportVideo({ ...settings, watermarkLines: ["Chart by someone"] })).blob)
         inline.dispose()
-        return { corners: { worker, onPage, lines, pageLine }, tooMany }
+        return { corners: { worker, onPage, lines, pageLine }, tooMany, custom, hidden }
     })
     const { worker, onPage, lines, pageLine } = result.corners
+    expect(result.custom.bottom).toBeGreaterThan(0)
+    expect(result.custom.bottom).toBeLessThan(worker.bottom)
+    expect(result.hidden).toMatchObject({ bottom: 0, above: 0, top: 0 })
     expect(worker.side).toBeGreaterThan(100)
     expect(onPage.side).toBeLessThan(10)
     for (const corner of Object.values(result.corners)) {

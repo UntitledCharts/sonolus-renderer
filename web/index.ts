@@ -117,7 +117,7 @@ export class WatchPreview extends EventTarget {
     static async create(canvas: HTMLCanvasElement, source: PreviewSource, {
         worker, onProgress, renderer, bgmVolume = 1, sfxVolume = 1, tapIndicators, overrideReplayOptions, optionModes,
         touchTransform, touchLayout, rememberReplayOverride = true, reuseEngine = true, maxPixelRatio,
-        antialias = true, offscreen = false, relayout = false,
+        antialias = true, offscreen = false, relayout = false, watermark,
     }: CreateOptions = {}) {
         const bgmGain = volume(bgmVolume)
         const sfxGain = volume(sfxVolume)
@@ -127,6 +127,7 @@ export class WatchPreview extends EventTarget {
         const engine = instance ? workerEngine(instance, reuseEngine) : inlineEngine(reuseEngine)
         const fixed = source.runtime?.duration
         const player = new WatchPreview(canvas, engine, fixed !== undefined && Number.isFinite(fixed) && fixed > 0)
+        player.#watermark = watermark
         player.indicators = indicators
         player.transform = transform
         if (touchTransform === undefined) player.touchLayout = touchLayout
@@ -267,6 +268,7 @@ export class WatchPreview extends EventTarget {
     private modes: Record<string, OptionMode> = {}
     private prepAudio: AudioEvent[] = []
     private exporting: AbortController | null = null
+    #watermark: CreateOptions["watermark"]
     private engineOptionReads = new Set<string>()
     private hapticTimes: number[] = []
     private nextHaptic = 0
@@ -1058,7 +1060,7 @@ export class WatchPreview extends EventTarget {
                 speed: this.levelSpeed,
                 bgmVolume: this.bgmLevel,
                 sfxVolume: this.sfxLevel,
-            }) : null, { ...options, width, height, aspect, fps, signal })
+            }) : null, { ...options, width, height, aspect, fps, signal, watermark: this.#watermark })
         } finally {
             frames?.close()
             outer?.removeEventListener("abort", stop)
